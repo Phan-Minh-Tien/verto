@@ -1073,7 +1073,9 @@ async function saveMyName(n){n=String(n||'').trim();if(!n||!SB)return;me.name=n;
 
 /* ================= SAO LƯU / NẠP DỮ LIỆU ================= */
 let RSMSG='';
-function backupJson(){const o={app:'kho-tmdt',at:now(),cfg:S.cfg};for(const c of COLS)o[c]=S[c];dlBlob('sao-luu-kho-'+today()+'.json',JSON.stringify(o),'application/json')}
+function backupJson(){const o={app:'kho-tmdt',at:now(),cfg:S.cfg};for(const c of COLS)o[c]=S[c];const n='sao-luu-kho-'+today()+'.json',t=JSON.stringify(o);
+ if(typeof claude!=='undefined'&&claude.use){claude.use('downloads').then(d=>d.save({filename:n,data:t})).then(()=>toast('Đã lưu '+n)).catch(e=>{if(!(e&&e.code==='declined'))toast('Không tải được file sao lưu',1)});return}
+ dlBlob(n,t,'application/json')}
 async function restoreJson(file){
  let j;try{j=JSON.parse(await file.text())}catch(e){return toast('File không đúng định dạng sao lưu',1)}
  const n=COLS.reduce((t,c)=>t+Object.keys(j[c]||{}).length,0);if(!n)return toast('File không có dữ liệu kho',1);
