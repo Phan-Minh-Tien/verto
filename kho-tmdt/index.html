@@ -23,6 +23,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Roboto,"Segoe 
 .top .tag{font-size:13px;color:var(--mut);padding-left:14px;border-left:1px solid var(--ln)}
 .top .sy{margin-left:auto;font-size:13px;color:var(--mut);display:flex;gap:8px;align-items:center;background:var(--pn);padding:6px 12px;border-radius:16px;white-space:nowrap}
 .seg button.p .cd{box-shadow:0 0 0 2px #fff}
+.login{max-width:420px;margin:6vh auto;background:var(--card);padding:28px;border-radius:10px;box-shadow:var(--sh)}.login label{display:block;margin-top:12px}.login input{width:100%}.login .p{margin-top:14px}
 .dot{width:8px;height:8px;border-radius:50%;background:#999;display:inline-block}.dot.on{background:#22b35e}.dot.lc{background:#f59e0b}
 .lay{display:grid;grid-template-columns:232px minmax(0,1fr);align-items:start}
 nav.tabs{display:flex;flex-direction:column;gap:2px;background:var(--nav);padding:12px 10px;position:sticky;top:56px;height:calc(100vh - 56px);overflow-y:auto;z-index:5}
@@ -251,7 +252,9 @@ function nav(){
 function go(){const h=location.hash.slice(1);route=TABS.some(t=>t[0]===h)?h:'tong-quan';render(true);window.scrollTo(0,0)}
 window.addEventListener('hashchange',go);
 let pending=false;
+let GATE=typeof claude==='undefined'?'boot':'';
 function render(force){
+ if(GATE==='login')return;if(GATE==='boot'){$('#view').innerHTML='<p class="sub" style="padding:40px;text-align:center">Đang khởi động…</p>';return}
  const a=document.activeElement,inView=a&&$('#view').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName);
  if(!force&&inView){pending=true;return}
  pending=false;C=calc();nav();
@@ -273,8 +276,10 @@ async function saveFile(name,rows){
  const text=csv(rows);
  try{const d=typeof claude!=='undefined'&&await claude.use('downloads');if(d){await d.save({filename:name,data:'\ufeff'+text});toast('Đã lưu '+name);return true}}
  catch(e){if(e&&e.code==='declined')return false}
+  if(typeof claude==='undefined'){dlBlob(name,'\ufeff'+text,'text/csv;charset=utf-8');return true}
  showText(name,rows.map(r=>r.join('\t')).join('\n'));return false;
 }
+function dlBlob(name,text,type){const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Đã tải '+name)}
 const parsePaste=t=>String(t||'').split(/\r?\n/).map(l=>l.split(/\t|;|,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(x=>x.trim().replace(/^"|"$/g,''))).filter(r=>r.some(x=>x));
 
 /* ================= CÁC MÀN HÌNH ================= */
@@ -861,7 +866,12 @@ V['cai-dat']=()=>{
  const c=cfg(),docs=COLS.reduce((t,k)=>t+Object.keys(S[k]).length,0);
  const old=vals(S.orders).filter(o=>['DA_TT','DA_HOAN','HUY'].includes(o.status)&&days(o.hist?.[o.hist.length-1]?.t||o.createdAt)>90).length;
  return `<h1>Cài đặt</h1>
- <div class="panel"><b>Chế độ dữ liệu:</b> ${mode==='db'?'<span class="okc">Đồng bộ chung</span> – mọi người được chia sẻ app đều thấy cùng một kho, cập nhật tức thì.':'<span class="red">Chỉ lưu trên trình duyệt này</span> – mở app qua link claude.ai để đồng bộ cho cả đội.'}<br>Đang đăng nhập: <b>${esc(nm(me.id))}</b>. Mọi thao tác được ghi tên người làm.</div>
+ <div class="panel"><b>Chế độ dữ liệu:</b> ${mode==='db'?'<span class="okc">Đồng bộ chung</span> – mọi người được chia sẻ app đều thấy cùng một kho, cập nhật tức thì.':'<span class="red">Chỉ lưu trên trình duyệt này</span> – mở app qua link chung để đồng bộ cho cả đội.'}<br>Đang đăng nhập: <b>${esc(nm(me.id))}</b>${me.email?' ('+esc(me.email)+')':''}. Mọi thao tác được ghi tên người làm.
+ ${SB?`<div class="row" style="margin-top:8px"><input id="myname" value="${esc(me.name||'')}" aria-label="Tên hiển thị" style="max-width:260px"><button class="s" data-act="myname">Đổi tên hiển thị</button></div>`:''}</div>
+ <h2>Sao lưu / nạp dữ liệu</h2><div class="panel"><p class="sub" style="margin-top:0">Tải toàn bộ dữ liệu kho về máy thành 1 file (.json) – nên làm mỗi tuần. File này cũng dùng để chuyển dữ liệu sang máy chủ khác.</p>
+ <div class="row"><button data-act="bkjson">Tải bản sao lưu</button></div>
+ <p class="sub">Nạp dữ liệu từ file sao lưu: bản ghi trùng mã sẽ được ghi đè, bản ghi khác giữ nguyên.</p>
+ <div class="row"><input type="file" id="rsfile" accept=".json,application/json" style="max-width:320px"><button class="p" data-act="restore">Nạp dữ liệu</button></div><p id="rsmsg" class="sub">${esc(RSMSG)}</p></div>
  <h2>Vận hành hằng ngày</h2><div class="g g2"><div><label for="cdch">Kênh xuất kho theo ngày: Mã | Tên hiển thị (mỗi dòng một kênh)</label><textarea id="cdch" style="min-height:90px">${esc(dchs().map(x=>x+' | '+chN(x)).join('\n'))}</textarea></div>
  <div><label for="c8">Vận đơn hoàn quá bao nhiêu ngày chưa về thì báo khiếu nại</label><input id="c8" type="number" value="${N(c.retWait||7)}">
  <label style="display:flex;gap:8px;align-items:center;margin-top:16px"><input type="checkbox" id="c7" ${c.orderMode?'checked':''} style="width:22px;min-height:22px"> Bật quản lý <b>theo từng đơn</b> (tạo đơn, quét đóng gói, bàn giao, đối soát tiền) – dùng khi bán livestream/inbox tự chốt đơn</label></div></div>
@@ -943,7 +953,7 @@ const ACT={
  guipaste:()=>{const st=DS.xuat,id=dayId(st.date),d=S.ngay[id],old=(d&&d.gui&&d.gui[st.ch])||[],add=$('#gp').value.split(/[\s,;]+/).map(norm).filter(Boolean),all=[...new Set([...old,...add])];upd('ngay',id,{gui:{[st.ch]:all},ub:me.id},{date:st.date,t:isoT(st.date)});toast(`Đã lưu ${all.length-old.length} mã vận đơn mới`)},
  quicksku:async v=>{const c=norm(v);if(!okCode(c)||S.skus[c])return;try{await put('skus',c,{code:c,name:c.split('-')[0],grp:c.split('-')[0],color:'',size:'',cost:0,price:0,loc:'',min:0,createdAt:now()});toast('Đã tạo mã '+c+' – quét lại để ghi số')}catch(e){}},
  rtab:v=>{RF.tab=v;render(true)},rvpaste:rvPaste,rvcsv:()=>saveFile('van-don-hoan-'+today()+'.csv',[['Ngày báo','Kênh','Loại','Mã đơn','Mã vận đơn','Kho nhận lúc','Người nhận','Khiếu nại','Ghi chú']].concat(rFilter().map(r=>[dt(r.rd),chN(r.ch),r.type,r.order,r.mvd,dt(r.recv),nm(r.rby),r.claim,r.note]))),
- rvrecv:v=>{const[d,m]=v.split('|'),r=S.ngay[d]?.rets?.[m];if(!r)return;upd('ngay',d,{rets:{[m]:r.recv?{recv:0,rby:''}:{recv:now(),rby:me.id}}})},skumerge:v=>skuMerge(v),goto:v=>{const[g,f]=v.split('|');if(f&&g==='hang-hoa'){FS.f=f;FS.q=''}location.hash=g;if(route===g)render()},
+ rvrecv:v=>{const[d,m]=v.split('|'),r=S.ngay[d]?.rets?.[m];if(!r)return;upd('ngay',d,{rets:{[m]:r.recv?{recv:0,rby:''}:{recv:now(),rby:me.id}}})},skumerge:v=>skuMerge(v),login:()=>supaLogin(),logout:()=>supaLogout(),bkjson:()=>backupJson(),restore:()=>{const f=$('#rsfile');if(f&&f.files[0])restoreJson(f.files[0]);else toast('Chọn file sao lưu (.json) trước',1)},myname:()=>saveMyName($('#myname').value),goto:v=>{const[g,f]=v.split('|');if(f&&g==='hang-hoa'){FS.f=f;FS.q=''}location.hash=g;if(route===g)render()},
  flt:v=>{F.st=v;F.q='';F.ch='';if(location.hash==='#don-hang')render(true);else location.hash='don-hang'},
  copy:async()=>{try{await navigator.clipboard.writeText($('#cptx').value);toast('Đã sao chép')}catch(e){$('#cptx').select();toast('Nhấn Ctrl+C để sao chép',1)}},
  demo,demodel:demoDel,
@@ -987,7 +997,7 @@ const ACT={
  archive
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.tagName==='A')e.preventDefault();const f=ACT[b.dataset.act];if(f)f(b.dataset.v,b,e)});
-const ENTER={descan:(v,t)=>deScan(t.dataset.v,v),rvscan:v=>rvScan(v),pscan:v=>{if(PK.id&&S.orders[PK.id]&&findOrder(v)?.id===PK.id&&$('[data-act=pkok]')&&!$('[data-act=pkok]').disabled)return pkConfirm();pScan(v)},hscan:hScan,rscan:rScan,lq:()=>render(true)};
+const ENTER={login:()=>supaLogin(),descan:(v,t)=>deScan(t.dataset.v,v),rvscan:v=>rvScan(v),pscan:v=>{if(PK.id&&S.orders[PK.id]&&findOrder(v)?.id===PK.id&&$('[data-act=pkok]')&&!$('[data-act=pkok]').disabled)return pkConfirm();pScan(v)},hscan:hScan,rscan:rScan,lq:()=>render(true)};
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const t=e.target.closest('[data-enter]');if(!t)return;e.preventDefault();const v=t.value;if(t.classList.contains('scan'))t.value='';ENTER[t.dataset.enter](v,t)});
 const INP={rvq:v=>{RF.q=v;$('#rvlist').innerHTML=rvRows()},fq:v=>{F.q=v;$('#olist').innerHTML=orderRows()},sq:v=>{FS.q=v;$('#slist').innerHTML=skuRows()},kq:v=>{FK.q=v;render(true)},lq:v=>{FL.q=v;render(true)},rg:(v,t)=>{RV.g[t.dataset.v]=v},rb:(v,t)=>{RV.b[t.dataset.v]=v},rnote:v=>{RV.note=v},rcp:v=>{RTX=v},kr:v=>{KR=v},hshp:v=>{HV.shipper=v;hvSave()},kk:(v,t)=>{const k=t.dataset.v;KK[k]=v;pending=true;const td=t.closest('tr').lastElementChild,d=v===''?'':N(v)-stk(k).on;td.textContent=d===''?'':(d>0?'+':'')+d;td.className='n'+(d<0?' red':'')}};
 document.addEventListener('input',e=>{const t=e.target.closest('[data-inp]');if(t&&INP[t.dataset.inp])INP[t.dataset.inp](t.value,t)});
@@ -998,20 +1008,103 @@ document.addEventListener('change',e=>{const t=e.target.closest('[data-chg]');if
 document.addEventListener('change',e=>{if(e.target.classList.contains('lsku')){const tr=e.target.closest('tr'),s=S.skus[norm(e.target.value)];if(s){e.target.value=s.code;const p=tr.querySelector('.lprice');if(p&&!p.value)p.value=s.price;const c=tr.querySelector('.lcost');if(c&&!c.value)c.placeholder=s.cost}}});
 
 /* ================= KHỞI ĐỘNG ================= */
-function setSync(t){const el=$('#sync');if(!el)return;el.innerHTML=mode==='db'?`<span class="dot on"></span>${esc(t||'Đồng bộ chung')} · ${esc(nm(me.id))}`:`<span class="dot lc"></span>${esc(t||'Chỉ lưu trên máy này')}`}
-lsLoad();go();
-(async()=>{
- if(typeof claude==='undefined'||!claude.use){loaded=COLS.length;setSync();render();return}
- try{db=await claude.use('db')}catch(e){db=null}
- if(!db){loaded=COLS.length;setSync();render();return}
- mode='db';for(const c of COLS)S[c]={};S.cfg=clone(DEF);loaded=0;render(true);
- try{USER=await claude.use('user');if(USER){me.id=(await USER.id())||'local';try{const p=await USER.me();me.name=(p&&p.name)||''}catch(e){}
-  try{const w=await USER.can('data.write');if(w===false){ro=true;toast('Bạn đang ở quyền chỉ xem',1)}}catch(e){}}}catch(e){}
+function setSync(t){const el=$('#sync');if(!el)return;el.innerHTML=mode==='db'?`<span class="dot on"></span>${esc(t||'Đồng bộ chung')} · ${esc(nm(me.id))}${SB?` <button class="s" data-act="logout" style="margin-left:8px">Đăng xuất</button>`:''}`:`<span class="dot lc"></span>${esc(t||'Chỉ lưu trên máy này')}`}
+/* ================= SUPABASE (bản chạy trên Vercel) ================= */
+let SB=null;
+function loadJs(src){return new Promise((ok,no)=>{const x=document.createElement('script');x.src=src;x.onload=ok;x.onerror=no;document.head.append(x)})}
+function sbErr(e){const c=e&&e.code;return {code:c==='42501'||c==='PGRST301'?'invalid_argument':(c||'network'),message:e&&e.message}}
+function supaDb(sb){
+ const L={},C={},T={};let stale=false;
+ const snap=c=>({docs:Object.entries(C[c]||{}).map(([id,d])=>({id,data:()=>d,exists:true})),metadata:{fromCache:false}});
+ const fire=c=>{clearTimeout(T[c]);T[c]=setTimeout(()=>{for(const f of L[c]||[])f(snap(c))},60)};
+ async function loadCol(c){const o={};for(let i=0;;i+=1000){const{data,error}=await sb.from('docs').select('id,data').eq('col',c).range(i,i+999);if(error)throw sbErr(error);for(const r of data)o[r.id]=r.data;if(data.length<1000)break}C[c]=o;fire(c)}
+ const live=sb.channel('docs-live').on('postgres_changes',{event:'*',schema:'public',table:'docs'},m=>{const r=m.eventType==='DELETE'?m.old:m.new;if(!r||!r.col||!L[r.col])return;C[r.col]=C[r.col]||{};if(m.eventType==='DELETE')delete C[r.col][r.id];else C[r.col][r.id]=r.data;fire(r.col)})
+  .subscribe(st=>{if(st==='SUBSCRIBED'){if(stale){stale=false;for(const c in L)loadCol(c).catch(()=>{})}}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){stale=true;setSync('Mất kết nối – đang nối lại…')}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stale)for(const c in L)loadCol(c).catch(()=>{})});
+ const ref=(c,id)=>({
+  async set(d){const{error}=await sb.from('docs').upsert({col:c,id,data:d});if(error)throw sbErr(error);C[c]=C[c]||{};C[c][id]=d},
+  async update(p){const{error}=await sb.rpc('merge_doc',{p_col:c,p_id:id,p_patch:p});if(error)throw sbErr(error)},
+  async delete(){const{error}=await sb.from('docs').delete().eq('col',c).eq('id',id);if(error)throw sbErr(error);if(C[c])delete C[c][id]},
+  onSnapshot(cb,err){const k=c,f=x=>{const d=(C[k]||{})[id];cb({exists:!!d,data:()=>d,id})};(L[k]=L[k]||[]).push(f);if(C[k])f();else loadCol(k).catch(e=>err&&err(e));return()=>{L[k]=L[k].filter(g=>g!==f)}}});
+ return {
+  collection:c=>({doc:id=>ref(c,id),onSnapshot(cb,err){(L[c]=L[c]||[]).push(cb);if(C[c])cb(snap(c));else loadCol(c).catch(e=>err&&err(e));return()=>{L[c]=L[c].filter(g=>g!==cb)}}}),
+  doc:path=>{const[c,id]=path.split('/');return ref(c,id)},
+  async bulk(rows){for(let i=0;i<rows.length;i+=200){const{error}=await sb.from('docs').upsert(rows.slice(i,i+200));if(error)throw sbErr(error)}}
+ };
+}
+function supaCfg(){const w=window.KHO_SUPA||{};let l={};try{l=JSON.parse(localStorage.getItem('kho-supa')||'{}')}catch(e){}return{url:w.url||l.url||'',key:w.key||l.key||''}}
+function loginView(err){GATE='login';
+ const c=supaCfg(),need=!c.url||!c.key;
+ $('#view').innerHTML=`<div class="login"><h1>Đăng nhập kho</h1><p class="sub">Dùng email và mật khẩu chủ kho đã cấp cho bạn.</p>
+ ${need?`<div class="panel"><b>Kết nối lần đầu</b><p class="sub">Chưa có cấu hình máy chủ. Dán 2 thông tin từ Supabase (Project Settings → API).</p><label for="lgu">Project URL</label><input id="lgu" placeholder="https://xxxx.supabase.co"><label for="lgk">Khóa công khai (anon / publishable)</label><input id="lgk"></div>`:''}
+ <label for="lge">Email</label><input id="lge" type="email" autocomplete="username" data-enter="login"><label for="lgp">Mật khẩu</label><input id="lgp" type="password" autocomplete="current-password" data-enter="login">
+ <p class="red" id="lgerr">${esc(err||'')}</p><button class="p" data-act="login" style="width:100%">Đăng nhập</button></div>`;
+ $('#nav').innerHTML='';const f=$('#lge');if(f)f.focus();
+}
+async function supaLogin(){
+ const u=$('#lgu'),k=$('#lgk'),e=$('#lge').value.trim(),pw=$('#lgp').value;
+ if(u&&k){if(!/^https:\/\/.+/.test(u.value.trim())||!k.value.trim())return loginView('Nhập đủ Project URL và khóa công khai');localStorage.setItem('kho-supa',JSON.stringify({url:u.value.trim(),key:k.value.trim()}));location.reload();return}
+ if(!e||!pw){$('#lgerr').textContent='Nhập email và mật khẩu';return}
+ $('#lgerr').textContent='Đang đăng nhập…';
+ const{error}=await SB.auth.signInWithPassword({email:e,password:pw});
+ if(error){$('#lgerr').textContent=/invalid/i.test(error.message)?'Sai email hoặc mật khẩu':'Không đăng nhập được: '+error.message;return}
+ location.reload();
+}
+async function supaStart(){
+ const c=supaCfg();if(!window.KHO_SUPA&&!c.url){try{await loadJs('config.js')}catch(e){}}
+ const cc=supaCfg();if(!window.KHO_SUPA&&!cc.url)return false;
+ try{await loadJs('lib/supabase.js')}catch(e){toast('Không tải được thư viện kết nối',1);return false}
+ if(!cc.url||!cc.key){loginView();return true}
+ SB=supabase.createClient(cc.url,cc.key);
+ const{data:{session}}=await SB.auth.getSession();
+ if(!session){loginView();return true}
+ const u=session.user;me.id=u.id;
+ const d=supaDb(SB);
+ USER={id:async()=>u.id,me:async()=>({name:me.name}),can:async()=>true,
+  profiles:async ids=>{const{data}=await SB.from('docs').select('id,data').eq('col','users').in('id',ids);const o={};for(const r of data||[])o[r.id]=r.data;return o}};
+ const{data:p}=await SB.from('docs').select('data').eq('col','users').eq('id',u.id).maybeSingle();
+ me.name=(p&&p.data&&p.data.name)||(u.user_metadata&&u.user_metadata.name)||u.email.split('@')[0];
+ if(!p)d.doc('users/'+u.id).set({name:me.name,email:u.email,at:now()}).catch(()=>{});
+ me.email=u.email;
+ attach(d);return true;
+}
+async function supaLogout(){if(SB)await SB.auth.signOut();location.reload()}
+async function saveMyName(n){n=String(n||'').trim();if(!n||!SB)return;me.name=n;NM[me.id]=n;await db.doc('users/'+me.id).set({name:n,email:me.email||'',at:now()});setSync();toast('Đã đổi tên hiển thị')}
+
+/* ================= SAO LƯU / NẠP DỮ LIỆU ================= */
+let RSMSG='';
+function backupJson(){const o={app:'kho-tmdt',at:now(),cfg:S.cfg};for(const c of COLS)o[c]=S[c];dlBlob('sao-luu-kho-'+today()+'.json',JSON.stringify(o),'application/json')}
+async function restoreJson(file){
+ let j;try{j=JSON.parse(await file.text())}catch(e){return toast('File không đúng định dạng sao lưu',1)}
+ const n=COLS.reduce((t,c)=>t+Object.keys(j[c]||{}).length,0);if(!n)return toast('File không có dữ liệu kho',1);
+ if(ro)return toast('Bạn chỉ có quyền xem',1);
+ const msg=t=>{RSMSG=t;const el=$('#rsmsg');if(el)el.textContent=t};
+ msg(`Đang nạp ${num(n)} bản ghi…`);
+ try{
+  if(db&&db.bulk){const rows=[];for(const c of COLS)for(const[id,d]of Object.entries(j[c]||{}))rows.push({col:c,id,data:d});await db.bulk(rows);if(j.cfg)await db.doc('config/main').set({...clone(DEF),...j.cfg});for(const c of COLS)S[c]={...S[c],...(j[c]||{})}}
+  else if(db){let i=0;for(const c of COLS)for(const[id,d]of Object.entries(j[c]||{})){await db.collection(c).doc(id).set(d);if(++i%50===0)msg(`Đã nạp ${num(i)}/${num(n)}…`)}if(j.cfg)await db.doc('config/main').set({...clone(DEF),...j.cfg})}
+  else{for(const c of COLS)S[c]={...S[c],...(j[c]||{})};if(j.cfg)S.cfg={...clone(DEF),...j.cfg};lsSave()}
+  if(j.cfg)S.cfg={...clone(DEF),...j.cfg};msg(`Đã nạp xong ${num(n)} bản ghi.`);toast('Đã nạp dữ liệu');render(true)
+ }catch(e){msg('Lỗi khi nạp: '+(e&&(e.message||e.code)||'')+'. Bấm nạp lại – các bản ghi đã nạp sẽ được ghi đè, không bị trùng.');toast('Nạp dữ liệu bị lỗi',1)}
+}
+
+/* ================= KHỞI ĐỘNG ================= */
+function attach(d){
+ GATE='';db=d;mode='db';for(const c of COLS)S[c]={};S.cfg=clone(DEF);loaded=0;render(true);
  setSync('Đang tải…');
  const timer=setTimeout(()=>{if(loaded<COLS.length)setSync('Chưa tải được dữ liệu – kiểm tra mạng')},10000);
  const got=new Set();
  for(const c of COLS){db.collection(c).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{o[d.id]=d.data()});S[c]=o;if(!snap.metadata.fromCache&&!got.has(c)){got.add(c);loaded=got.size;if(loaded>=COLS.length){clearTimeout(timer);setSync()}}render()},err=>{setSync('Mất kết nối dữ liệu');toast('Lỗi tải dữ liệu: '+(err&&err.code),1)})}
  db.doc('config/main').onSnapshot(s=>{if(s.exists)S.cfg={...clone(DEF),...clone(s.data())};render()},()=>{});
+}
+lsLoad();go();
+(async()=>{
+ if(typeof claude==='undefined'||!claude.use){if(await supaStart())return;GATE='';lsLoad();loaded=COLS.length;setSync();render();return}
+ let d=null;try{d=await claude.use('db')}catch(e){d=null}
+ if(!d){loaded=COLS.length;setSync();render();return}
+ try{USER=await claude.use('user');if(USER){me.id=(await USER.id())||'local';try{const p=await USER.me();me.name=(p&&p.name)||''}catch(e){}
+  try{const w=await USER.can('data.write');if(w===false){ro=true;toast('Bạn đang ở quyền chỉ xem',1)}}catch(e){}}}catch(e){}
+ attach(d);
 })();
 }
 </script>
